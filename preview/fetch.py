@@ -15,3 +15,15 @@ with ZipFile(archive) as z:
   if hashlib.sha256(data).hexdigest()!=expected[entry.filename]:raise RuntimeError('Invalid asset: '+entry.filename)
   dest=site/entry.filename;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
 print(f'Assembled and verified {len(expected)} public preview files')
+
+patch=Path('preview/updates.zip');patchcfg=json.loads(Path('preview/updates.json').read_text())
+if hashlib.sha256(patch.read_bytes()).hexdigest()!=patchcfg['sha256']:raise RuntimeError('Preview update verification failed')
+with ZipFile(patch) as z:
+ if set(z.namelist())!=set(patchcfg['files']):raise RuntimeError('Unexpected update files')
+ for entry in z.infolist():
+  name=PurePosixPath(entry.filename)
+  if name.is_absolute() or '..' in name.parts or stat.S_ISLNK(entry.external_attr>>16):raise RuntimeError('Invalid update path')
+  data=z.read(entry)
+  if hashlib.sha256(data).hexdigest()!=patchcfg['files'][entry.filename]:raise RuntimeError('Invalid update asset: '+entry.filename)
+  dest=site/entry.filename;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
+print(f'Applied and verified {len(patchcfg["files"])} preview updates')
